@@ -236,3 +236,17 @@ def test_sync_legacy_manifest_preserves_untagged_setup(tmp_path):
     nb = nbformat.read(str(nb_path), as_version=4)
     assert nb.cells[0] == legacy
     assert any(cell.metadata.get("repo2nb_setup") == "dependencies" and "numpy" in cell.source for cell in nb.cells)
+
+
+def test_sync_adds_missing_kernel(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.py").write_text("x = 1\n")
+    path = tmp_path / "n.ipynb"
+    convert(repo, path)
+    nb = nbformat.read(str(path), as_version=4)
+    assert nb.metadata["kernelspec"]["name"] == "python3"
+    del nb.metadata["kernelspec"]
+    nbformat.write(nb, str(path))
+    sync(repo)
+    assert nbformat.read(str(path), as_version=4).metadata["kernelspec"]["name"] == "python3"

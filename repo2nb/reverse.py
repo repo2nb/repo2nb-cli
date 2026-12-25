@@ -3,8 +3,10 @@ import sys
 
 import nbformat
 
+from .notebook import file_body
 
-def _safe_destination(output_root: pathlib.Path, rel_path: str) -> pathlib.Path | None:
+
+def safe_destination(output_root: pathlib.Path, rel_path: str) -> pathlib.Path | None:
     """Resolve rel_path against the real filesystem (following symlinks).
 
     None if it escapes output_root, is absolute/backslash-y, or hits a symlink loop.
@@ -20,14 +22,10 @@ def _safe_destination(output_root: pathlib.Path, rel_path: str) -> pathlib.Path 
         return None
     except (OSError, RuntimeError):
         return None
+    # Python 3.13+ leaves symlink loops unresolved instead of raising.
+    if any(path.is_symlink() for path in (dest, *dest.parents)):
+        return None
     return dest
-
-
-def _strip_writefile_magic(source: str) -> str:
-    lines = source.split("\n")
-    if lines and lines[0].startswith("%%writefile"):
-        lines = lines[1:]
-    return "\n".join(lines)
 
 
 def reverse(notebook_path: pathlib.Path, output_dir: pathlib.Path, force: bool = False):
@@ -57,12 +55,12 @@ def reverse(notebook_path: pathlib.Path, output_dir: pathlib.Path, force: bool =
 
     written, skipped = 0, 0
     for rel_path, cell in tagged:
-        dest = _safe_destination(root, rel_path)
+        dest = safe_destination(root, rel_path)
         if dest is None:
             print(f"[repo2nb] WARNING: refusing unsafe path '{rel_path}' from cell metadata — skipped.")
             skipped += 1
             continue
-        content = _strip_writefile_magic(cell.source)
+        content = file_body(cell)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(content, encoding="utf-8")
         written += 1

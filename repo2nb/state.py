@@ -1,7 +1,10 @@
 import json
 import os
 import pathlib
+import re
 import tempfile
+
+from .notebook import content_hash
 
 STATE_DIR = ".repo2nb"
 MANIFEST_NAME = "manifest.json"
@@ -34,6 +37,24 @@ def save_manifest(repo_path: pathlib.Path, manifest: dict):
         os.replace(tmp, state_dir / MANIFEST_NAME)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def save_objects(repo_path: pathlib.Path, contents):
+    """Keep generated file contents by hash; merge and trace need the original text later."""
+    folder = repo_path / STATE_DIR / "objects"
+    folder.mkdir(parents=True, exist_ok=True)
+    for text in contents:
+        path = folder / content_hash(text).removeprefix("sha256:")
+        if not path.is_file():
+            path.write_bytes(text.encode("utf-8"))
+
+
+def load_object(repo_path: pathlib.Path, digest: str) -> str | None:
+    name = str(digest).removeprefix("sha256:")
+    if not re.fullmatch(r"[0-9a-f]{64}", name):
+        return None
+    path = repo_path / STATE_DIR / "objects" / name
+    return path.read_bytes().decode("utf-8") if path.is_file() else None
 
 
 def ensure_gitignore_entries(repo_path: pathlib.Path, entries: list):

@@ -1,21 +1,20 @@
-import ast
 import pathlib
+import re
 import subprocess
-import sys
 import tomllib
 
-_IMPORT_ALIASES = {
-    "cv2": "opencv-python",
-    "PIL": "pillow",
-    "yaml": "pyyaml",
-    "sklearn": "scikit-learn",
-    "skimage": "scikit-image",
-    "bs4": "beautifulsoup4",
-    "git": "gitpython",
-    "dotenv": "python-dotenv",
-}
+from .imports import ImportReport, classify_imports
 
 _SUBPROCESS_TIMEOUT = 60
+
+
+def _is_local(requirement: str) -> bool:
+    """A path or file: URL that only exists on this machine."""
+    if re.search(r"(^|@)\s*file:", requirement):
+        return True
+    return "://" not in requirement and bool(
+        re.match(r"[.~/\\]|[A-Za-z]:[\\/]", requirement) or re.search(r"\.(whl|tar\.gz|zip)$", requirement)
+    )
 
 
 def _clean_requirements(lines) -> list[str]:
@@ -24,6 +23,10 @@ def _clean_requirements(lines) -> list[str]:
     for line in lines:
         line = line.strip()
         if not line or line.startswith("#") or line.startswith("-"):
+            continue
+        line = re.split(r"\s#", line, maxsplit=1)[0].strip()
+        if _is_local(line):
+            print(f"[repo2nb] Skipping local-only requirement '{line}'.")
             continue
         reqs.append(line)
     return reqs
@@ -50,36 +53,16 @@ def _export(command: list[str], repo_path: pathlib.Path) -> list[str] | None:
     return _clean_requirements(result.stdout.splitlines())
 
 
-def _scan_imports(repo_path: pathlib.Path, py_files: list[pathlib.Path]) -> list[str]:
-    local_modules: dict[pathlib.Path, set[str]] = {}
-    for path in py_files:
-        local_modules.setdefault(path.parent, set()).add(path.stem)
-        for directory in path.parents:
-            if directory == repo_path:
-                break
-            local_modules.setdefault(directory.parent, set()).add(directory.name)
-
-    roots = local_modules.get(repo_path, set()) | local_modules.get(repo_path / "src", set())
-    third_party = set()
-    for path in py_files:
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
-            continue
-        internal = roots | local_modules.get(path.parent, set())
-        mods = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    mods.add(alias.name.split(".")[0])
-            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                mods.add(node.module.split(".")[0])
-        third_party.update(
-            _IMPORT_ALIASES.get(name, name)
-            for name in mods
-            if name not in sys.stdlib_module_names and name not in internal
-        )
-    return sorted(third_party)
+def _report_imports(report: ImportReport):
+    for name, path in report.excluded.items():
+        print(f"[repo2nb] WARNING: '{name}' is your own module ({path}) but it is excluded from the "
+              "notebook, so importing it there will fail.")
+    for name, path in report.shadowed.items():
+        print(f"[repo2nb] WARNING: '{path}' hides the package '{name}'; rename it if you meant the package.")
+    if report.uncertain:
+        names = ", ".join(f"{name} ({path})" for name, path in sorted(report.uncertain.items()))
+        print(f"[repo2nb] WARNING: not installing unrecognized imports: {names}. "
+              "If they are real packages, add them to requirements.txt.")
 
 
 def resolve_dependencies(repo_path: pathlib.Path, tree: list) -> tuple[list[str], str]:
@@ -126,7 +109,9 @@ def resolve_dependencies(repo_path: pathlib.Path, tree: list) -> tuple[list[str]
             for requirement in declared
         ):
             raise ValueError(f"{pyproject}: project.dependencies must be an array of requirement strings")
-        return declared, "pyproject.toml (project.dependencies)"
+        return _clean_requirements(declared), "pyproject.toml (project.dependencies)"
 
     py_files = [f for _, files in tree for f in files if f.suffix == ".py"]
-    return _scan_imports(repo_path, py_files), "AST import scan (unpinned)"
+    report = classify_imports(repo_path, py_files)
+    _report_imports(report)
+    return sorted(report.requirements), "AST import scan (unpinned)"

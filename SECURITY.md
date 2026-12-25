@@ -11,14 +11,19 @@ repo2nb does not embed authentication credentials itself. Review the source file
 ## What repo2nb writes to your machine
 
 - `.gitignore` entries: its own state dir (`.repo2nb/`) and the target platform's system dirs (`.virtual_documents/`, `sample_data/`). Every write is logged to the terminal; nothing is duplicated.
-- `.repo2nb/manifest.json`: file paths + SHA-256 content hashes used by `sync`. Contains no secrets and no file contents.
+- `.repo2nb/manifest.json`: file paths + SHA-256 content hashes used by `sync`. Contains no file contents.
+- `.repo2nb/objects/` and `.repo2nb/runs/`: copies of the source files put into notebooks, the notebooks submitted by `run`, and downloaded results. They stay on your machine and are excluded from Git and from generated notebooks, but contain whatever your sources contain.
 - Generated notebooks: your source files (that's the point) plus per-cell metadata (`path`, content hash, generator version). Nothing else.
+
+`doctor`, `run` and `sweep` look for likely credentials and stop on known key formats; conversion and sync only warn. Reports give the file and line, never the value. This is pattern matching and cannot find every secret.
+
+`run` and `sweep` always create **private** notebooks. They upload every included source file to your Kaggle account.
 
 If you keep secrets in files inside your repo, they will be embedded in the notebook like any other included file — exclude them with `.repo2nbignore`. Note that repo2nb deliberately does not read your real `.gitignore` for filtering.
 
 ## Path safety
 
-`reverse` treats notebook cell metadata as untrusted input: every extracted path is validated to stay inside the output directory before anything is written, so a corrupted or hand-edited notebook cannot traverse outside `--output`.
+`reverse` treats notebook cell metadata as untrusted input: every extracted path is validated to stay inside the output directory before anything is written, so a corrupted or hand-edited notebook cannot traverse outside `--output`. `merge` applies the same check to your repository, also refuses `.git` and `.repo2nb`, and only writes files that repo2nb generated from it.
 
 ## Supported versions
 

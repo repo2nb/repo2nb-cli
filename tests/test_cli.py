@@ -72,7 +72,7 @@ def test_main_dispatches_reverse(tmp_path, monkeypatch):
 def test_main_dispatches_sync(tmp_path, monkeypatch):
     import repo2nb.cli as cli
     seen = {}
-    monkeypatch.setattr(cli, "sync", lambda repo, notebook_path, dry_run: seen.update(repo=repo, dry_run=dry_run))
+    monkeypatch.setattr(cli, "sync", lambda repo, notebook_path, dry_run, force: seen.update(repo=repo, dry_run=dry_run))
 
     main(["sync", "./repo", "--dry-run"])
     assert seen["repo"].name == "repo"

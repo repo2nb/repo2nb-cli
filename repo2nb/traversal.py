@@ -6,7 +6,7 @@ from pathspec.patterns.gitwildmatch import GitWildMatchPatternError
 DEFAULT_IGNORE = [
     "__pycache__", "*.pyc", "node_modules", ".DS_Store", "venv", ".venv", ".env", "*.egg-info", "dist", "build", ".git", ".pytest_cache", ".hypothesis", ".coverage",
     "uv.lock", ".python-version", "pyproject.toml",
-    ".repo2nb", ".repo2nbignore"
+    ".repo2nb", ".repo2nbignore", "*.notebook"
 ]
 
 IGNORE_FILENAME = ".repo2nbignore"

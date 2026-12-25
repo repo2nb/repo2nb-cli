@@ -36,9 +36,16 @@ repo2nb/
 ├── traversal.py    # file walking + pathspec filtering (.repo2nbignore)
 ├── notebook.py     # cell builders + repo2nb cell/notebook metadata
 ├── deps.py         # poetry → uv → requirements.txt → pyproject → AST resolution chain
+├── imports.py      # import classification + project import graph
+├── doctor.py       # preflight checks
 ├── reverse.py      # notebook → files extraction
 ├── sync.py         # incremental notebook updates
-├── state.py        # .repo2nb/manifest.json + gitignore writes
+├── merge.py        # notebook edits → repo, three-way
+├── tour.py         # teaching layout
+├── trace.py        # notebook traceback → local file and line
+├── runs.py         # run / resume / collect / sweep
+├── kaggle_cli.py   # adapter over the official kaggle command
+├── state.py        # .repo2nb/ manifest + content store, gitignore writes
 ├── warnings.py     # in-notebook instruction cells
 └── targets/
     ├── kaggle.py   # platform-specific cells (default target)

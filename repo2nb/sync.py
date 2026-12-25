@@ -4,23 +4,28 @@ import sys
 import nbformat
 
 from .deps import resolve_dependencies
+from .doctor import warn_secrets
 from .notebook import (
     SETUP_HEADER,
     content_hash,
+    edited_in_notebook,
+    ensure_kernel,
+    file_body,
+    file_tag,
     make_directory_cell,
     make_markdown_cell,
     make_pip_cell,
     make_writefile_cell,
     write_notebook,
 )
-from .state import load_manifest, save_manifest
+from .state import load_manifest, save_manifest, save_objects
 from .targets import get_target
+from .tour import refresh_tour
 from .traversal import read_text_files, traverse
 
 
 def _file_path(cell):
-    tag = cell.get("metadata", {}).get("repo2nb")
-    return tag.get("path") if isinstance(tag, dict) and isinstance(tag.get("path"), str) else None
+    return (file_tag(cell) or {}).get("path")
 
 
 def _replace_source(cell, replacement):
@@ -86,7 +91,7 @@ def _report(added, modified, deleted):
 
 
 def sync(repo_path: pathlib.Path, notebook_path: pathlib.Path = None, dry_run: bool = False,
-         ignore_extra: set = None):
+         ignore_extra: set = None, force: bool = False):
     manifest = load_manifest(repo_path)
 
     target = get_target(manifest.get("target", "kaggle"))
@@ -112,6 +117,18 @@ def sync(repo_path: pathlib.Path, notebook_path: pathlib.Path = None, dry_run: b
         {rel: cell.source for rel, cell in replacements.items()},
         {rel: cell.source for rel, cell in index.items()},
     )
+    merged = manifest.get("merged") or {}
+    at_risk = [rel for rel in [*modified, *deleted]
+               if edited_in_notebook(index[rel])
+               and file_body(index[rel]) != contents.get(rel)
+               and content_hash(file_body(index[rel])) != merged.get(rel)]
+    if at_risk and not force:
+        message = (f"[repo2nb] These files were edited inside the notebook: {', '.join(at_risk)}\n"
+                   f"[repo2nb] Syncing would discard those edits. Run 'repo2nb merge {repo_path}' to bring "
+                   "them into your repository first, or pass --force to overwrite them.")
+        if not dry_run:
+            sys.exit(message)
+        print(message)
     requirements = resolve_dependencies(repo_path, tree)[0] if manifest.get("deps", True) else []
     setup_changed = _sync_setup(nb, requirements, contents, target)
 
@@ -134,11 +151,16 @@ def sync(repo_path: pathlib.Path, notebook_path: pathlib.Path = None, dry_run: b
                           if cell.metadata.get("repo2nb_section") == "files"), len(nb.cells))
     for offset, rel in enumerate(added):
         nb.cells.insert(insert_at + offset, replacements[rel])
+    tour_changed = bool(manifest.get("tour")) and refresh_tour(nb, contents)
+    kernel_added = ensure_kernel(nb)
 
-    if added or modified or deleted or setup_changed:
+    if added or modified or deleted or setup_changed or tour_changed or kernel_added:
         write_notebook(nb, nb_path)
 
+    warn_secrets(contents)
+    save_objects(repo_path, contents.values())
     manifest["files"] = current
+    manifest.pop("merged", None)
     manifest["notebook"] = str(nb_path.resolve())
     manifest["ignore_extra"] = sorted(exclusions)
     save_manifest(repo_path, manifest)
