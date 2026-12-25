@@ -1,9 +1,20 @@
 [project]
 name = "repo2nb"
 version = "0.3.1"
-description = "Convert a local code repository into a Kaggle-ready Jupyter notebook"
+description = "Run a local Python repository on Kaggle or Colab as a notebook, and bring results, errors and edits back"
 readme = "README.md"
 license = { text = "MIT" }
+authors = [{ name = "David Magdy Nagib" }]
+keywords = ["kaggle", "colab", "jupyter", "notebook", "gpu", "machine-learning", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Framework :: Jupyter",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 requires-python = ">=3.11"
 dependencies = [
     "kaggle>=2.2.5",
@@ -12,6 +23,12 @@ dependencies = [
     # shortcut: Kaggle 2.2.5 omits six; remove after requiring a fixed release.
     "six",
 ]
+
+[project.urls]
+Homepage = "https://github.com/repo2nb/repo2nb-cli"
+Documentation = "https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md"
+Changelog = "https://github.com/repo2nb/repo2nb-cli/blob/master/CHANGELOG.md"
+Issues = "https://github.com/repo2nb/repo2nb-cli/issues"
 
 [build-system]
 requires = ["hatchling"]

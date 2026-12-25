@@ -1,19 +1,19 @@
 # Contributing to repo2nb
 
-Thanks for helping out! repo2nb is a small tool with a deliberate philosophy: **small changes, native tools, and boring code where it counts.** Keep that in mind when adding code.
+Thanks for helping out! By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). repo2nb is a small tool with a deliberate philosophy: **small changes, native tools, and boring code where it counts.** Keep that in mind when adding code.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/David-Magdy/repo2nb.git
-cd repo2nb
+git clone https://github.com/repo2nb/repo2nb-cli.git
+cd repo2nb-cli
 
 # with uv (recommended, the project ships a lockfile)
 uv sync
 
 # or plain pip
 python -m venv .venv && source .venv/bin/activate
-pip install -e . --group dev
+pip install -e . --group dev   # needs pip 25.1+
 ```
 
 Requires Python 3.11+. The official Kaggle CLI is a runtime dependency.
@@ -70,9 +70,9 @@ tests/              # pytest suite + golden snapshots (tests/golden/)
 
 ## Submitting
 
-1. Fork / branch off `main`
+1. Fork / branch off `master`
 2. Make your change with tests
 3. Run `pytest` and `ruff check .`
 4. Open a PR describing what changed and why. Link any related issues
 
-For bugs and feature discussion before coding, start with an [issue](https://github.com/David-Magdy/repo2nb/issues).
+For bugs and feature discussion before coding, start with an [issue](https://github.com/repo2nb/repo2nb-cli/issues).

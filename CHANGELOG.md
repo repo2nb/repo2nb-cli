@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- Credential files such as `.env.local`, `kaggle.json`, `credentials.json`, SSH keys and `*.pem` are no longer put in notebooks. `sync` removes them from existing ones. Add `!filename` to `.repo2nbignore` if you need one. See [SECURITY.md](SECURITY.md#if-a-secret-was-already-embedded) if you used an earlier version with these files.
+- `doctor`, conversion and `sync` recognize Kaggle API keys in any file, and unquoted credentials in config files such as YAML and INI.
+
+### Documentation
+- Added a start-to-finish example, troubleshooting, and sections on `--tour` and what is left out of notebooks.
+- Corrected repository links, the branch name for contributions and how to report a vulnerability.
+
 ## 0.3.1 — 2026-12-25
 
 ### Added

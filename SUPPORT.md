@@ -9,11 +9,11 @@ Stuck? Here's how to get help.
    pip install --upgrade repo2nb
    ```
 2. Check the [tutorial](TUTORIAL.md) — it covers every command, flag, and common gotchas (e.g., folders named `sync`/`reverse`, "Run All" behavior).
-3. Search existing [issues](https://github.com/David-Magdy/repo2nb/issues) — your problem may already be reported or fixed.
+3. Search existing [issues](https://github.com/repo2nb/repo2nb-cli/issues) — your problem may already be reported or fixed.
 
 ## Asking for help
 
-Open a [GitHub issue](https://github.com/David-Magdy/repo2nb/issues). When reporting a bug, please include:
+Open a [GitHub issue](https://github.com/repo2nb/repo2nb-cli/issues). When reporting a bug, please include:
 
 - Your operating system and Python version
 - The exact command you ran

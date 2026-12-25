@@ -100,3 +100,18 @@ def test_traverse_skips_symlink_loops_and_files_outside_repo(tmp_path, capsys):
 
     assert [file.name for _, files in tree for file in files] == ["keep.py"]
     assert "skipping symlink" in capsys.readouterr().out
+
+
+def test_credential_files_are_excluded_unless_requested(tmp_path):
+    secret = [".env", ".env.local", "kaggle.json", "credentials.json", "id_rsa", "id_ed25519", "server.pem"]
+    for name in [*secret, ".env.example", "train.py"]:
+        (tmp_path / name).touch()
+    (tmp_path / "conf").mkdir()
+    (tmp_path / "conf/kaggle.json").touch()
+
+    tree, _ = traverse(tmp_path)
+    assert {f.name for _, files in tree for f in files} == {".env.example", "train.py"}
+
+    _write_ignore(tmp_path, ["!credentials.json"])
+    tree, _ = traverse(tmp_path)
+    assert {f.name for _, files in tree for f in files} == {".env.example", "train.py", "credentials.json"}

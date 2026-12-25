@@ -1,0 +1,38 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove API keys and private code before posting. Report security problems through [SECURITY.md](https://github.com/repo2nb/repo2nb-cli/blob/master/SECURITY.md) instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command and full output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest project layout that shows the problem
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it fail?
+      options: [On my computer, On Kaggle, On Colab]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: repo2nb 0.3.1, Python 3.12, Windows 11
+    validations:
+      required: true

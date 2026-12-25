@@ -6,7 +6,11 @@ from pathspec.patterns.gitwildmatch import GitWildMatchPatternError
 DEFAULT_IGNORE = [
     "__pycache__", "*.pyc", "node_modules", ".DS_Store", "venv", ".venv", ".env", "*.egg-info", "dist", "build", ".git", ".pytest_cache", ".hypothesis", ".coverage",
     "uv.lock", ".python-version", "pyproject.toml",
-    ".repo2nb", ".repo2nbignore", "*.notebook"
+    ".repo2nb", ".repo2nbignore", "*.notebook",
+    # Credential files. Templates such as .env.example hold no real values.
+    ".env.*", "!.env.example", "!.env.sample", "!.env.template",
+    "kaggle.json", "credentials.json", ".netrc", ".pypirc", ".git-credentials",
+    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "*.pem",
 ]
 
 IGNORE_FILENAME = ".repo2nbignore"

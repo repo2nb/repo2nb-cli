@@ -13,13 +13,29 @@ repo2nb does not embed authentication credentials itself. Review the source file
 - `.gitignore` entries: its own state dir (`.repo2nb/`) and the target platform's system dirs (`.virtual_documents/`, `sample_data/`). Every write is logged to the terminal; nothing is duplicated.
 - `.repo2nb/manifest.json`: file paths + SHA-256 content hashes used by `sync`. Contains no file contents.
 - `.repo2nb/objects/` and `.repo2nb/runs/`: copies of the source files put into notebooks, the notebooks submitted by `run`, and downloaded results. They stay on your machine and are excluded from Git and from generated notebooks, but contain whatever your sources contain.
+- `.repo2nb/kaggle.json`: remembered `run` settings, such as the notebook name and datasets. Despite its name, it holds no credentials.
+- `.repo2nb/sweeps/`: result tables from `sweep`.
+- Files in your repository, when you run `merge`. Use `--dry-run` to preview.
 - Generated notebooks: your source files (that's the point) plus per-cell metadata (`path`, content hash, generator version). Nothing else.
 
 `doctor`, `run` and `sweep` look for likely credentials and stop on known key formats; conversion and sync only warn. Reports give the file and line, never the value. This is pattern matching and cannot find every secret.
 
 `run` and `sweep` always create **private** notebooks. They upload every included source file to your Kaggle account.
 
-If you keep secrets in files inside your repo, they will be embedded in the notebook like any other included file — exclude them with `.repo2nbignore`. Note that repo2nb deliberately does not read your real `.gitignore` for filtering.
+### Files that are left out
+
+These credential files are never put in a notebook unless you ask for them in `.repo2nbignore`: `.env` and `.env.*` (except `.env.example`, `.env.sample` and `.env.template`), `kaggle.json`, `credentials.json`, `.netrc`, `.pypirc`, `.git-credentials`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` and `*.pem`.
+
+Secrets in any other file are embedded like the rest of its text. Exclude those files with `.repo2nbignore`. repo2nb deliberately does not read your real `.gitignore`, so **a file ignored by Git can still end up in the notebook**.
+
+### If a secret was already embedded
+
+Version 0.3.1 and earlier left out `.env` but not the other files above. If one of them was in your repository:
+
+1. **Revoke the key and create a new one.** Deleting the notebook is not enough if anyone could have seen it.
+2. Delete the notebook, including any copy uploaded to Kaggle or Colab. Older Kaggle versions may still contain it.
+3. Delete `.repo2nb/objects/` and `.repo2nb/runs/`, which keep local copies. This also deletes downloaded results and run history, so save what you need first.
+4. Upgrade repo2nb and generate the notebook again.
 
 ## Path safety
 
@@ -35,6 +51,6 @@ If you keep secrets in files inside your repo, they will be embedded in the note
 
 ## Reporting a vulnerability
 
-Please do **not** open a public issue for security reports. Use GitHub's private vulnerability reporting: **Security → Report a vulnerability** on the [repository](https://github.com/David-Magdy/repo2nb/security), or contact the maintainer directly if you prefer.
+Please do **not** put vulnerability details in a public issue. Open the repository's [Security page](https://github.com/repo2nb/repo2nb-cli/security) and choose **Report a vulnerability**. If that button is not available, open an [issue](https://github.com/repo2nb/repo2nb-cli/issues) that says only that you need a private way to report a security problem. The maintainer will arrange one.
 
 Include a description, reproduction steps, and the affected version (`python -m repo2nb --version`). You'll get an acknowledgment as soon as the report is triaged.

@@ -41,3 +41,15 @@ def test_convert_warns_about_secret(tmp_path, capsys):
     main([str(tmp_path), "-o", str(tmp_path / "n.ipynb")])
     out = capsys.readouterr().out
     assert "t.py:1" in out and FAKE not in out
+
+
+def test_kaggle_key_is_found_under_any_filename(tmp_path):
+    (tmp_path / "account.json").write_text('{"username": "me", "key": "' + "0a1b" * 8 + '"}')
+    assert [(f.level, f.where) for f in inspect(tmp_path)] == [("error", "account.json:1")]
+
+
+def test_unquoted_credentials_are_found_only_in_config_files(tmp_path):
+    (tmp_path / "config.yaml").write_text(
+        "tokenizer: bert-base-uncased-2\napi_key: abcd1234efgh5678\npassword: ${DB_PASSWORD_1}\n")
+    (tmp_path / "t.py").write_text("token = make_token_v2()\n")
+    assert [(f.level, f.where) for f in inspect(tmp_path)] == [("warning", "config.yaml:2")]

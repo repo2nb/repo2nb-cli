@@ -4,9 +4,12 @@ Everything the [README](README.md) didn't bore you with: every flag, every subco
 
 ## Table of contents
 
+- [Your first project, start to finish](#your-first-project-start-to-finish)
 - [Converting a repo (`convert`, the default command)](#converting-a-repo)
 - [Dependency auto-detection](#dependency-auto-detection)
+- [What is left out of the notebook](#what-is-left-out-of-the-notebook)
 - [`.repo2nbignore`](#repo2nbignore)
+- [Teaching notebooks (`--tour`)](#teaching-notebooks---tour)
 - [Reverse mode (`reverse`) — nb2repo](#reverse-mode-reverse--nb2repo)
 - [Incremental sync (`sync`)](#incremental-sync-sync)
 - [Two-way merge (`merge`)](#two-way-merge-merge)
@@ -19,8 +22,77 @@ Everything the [README](README.md) didn't bore you with: every flag, every subco
 - [Colab support](#colab-support)
 - [Setup cells & collapsing](#setup-cells--collapsing)
 - [Conventions & gotchas](#conventions--gotchas)
+- [Troubleshooting](#troubleshooting)
 
 ---
+
+## Your first project, start to finish
+
+This example runs a small two-file project on Kaggle, breaks, and gets fixed. You need Python 3.11+ and a Kaggle account.
+
+**1. Install and sign in.** You only do this once.
+
+```bash
+pip install repo2nb
+kaggle auth login
+```
+
+**2. Create the project.** Make a folder named `my_project` containing these two files.
+
+`config.py`:
+
+```python
+def load():
+    return {"lr": 0.1}
+```
+
+`train.py`:
+
+```python
+from config import load
+
+cfg = load()
+print("epochs", cfg["epochs"])
+with open("result.txt", "w") as f:
+    f.write("done")
+```
+
+**3. Check it before using Kaggle time.**
+
+```bash
+repo2nb doctor ./my_project
+```
+
+```text
+[repo2nb] Imports:
+  config -> project (config.py)
+[repo2nb] Would install from AST import scan (unpinned): nothing
+[repo2nb] 0 error(s), 0 warning(s).
+```
+
+`doctor` recognizes `config` as your own file, so it will not try to install it. It reads your code without running it, so it cannot find every bug.
+
+**4. Run it on Kaggle.** Everything after `--` is the command to run. Add `--gpu` before `--` when your code needs a GPU; that uses your Kaggle GPU quota.
+
+```bash
+repo2nb run ./my_project -- python train.py
+```
+
+This uploads your files to a private notebook, waits and prints the log. The program has a bug, so repo2nb shows where it is in your local files:
+
+```text
+[repo2nb] Failed at (your local files):
+  train.py:4  print("epochs", cfg["epochs"])
+  KeyError: 'epochs'
+```
+
+**5. Fix it locally and run again.** Change `config.py` to return `{"lr": 0.1, "epochs": 3}`, then repeat the command from step 4. When it succeeds, `result.txt` is in the folder printed after `Results saved in`.
+
+**Where to go next**
+
+- Attach data or choose hardware: [`run` options](#run-a-command-on-kaggle)
+- Train for longer than one session: [resume](#resume-long-training)
+- Work in a notebook yourself: [convert](#converting-a-repo), then [`sync`](#incremental-sync-sync) and [`merge`](#two-way-merge-merge)
 
 ## Converting a repo
 
@@ -50,7 +122,7 @@ Then upload the resulting `.ipynb` to Kaggle (File → Import Notebook) or Colab
 3. **📂 Phase 2: Repository Construction** — your file tree as `%%writefile` cells
 4. **🚀 Phase 3: Your Workspace** — a cell for your run command on Kaggle; Git commands and a cheat sheet on Colab for Git repositories
 
-Every file cell carries hidden metadata (`repo2nb.path`, `hash`) — that's what powers [`reverse`](#reverse-mode-reverse----nb2repo) and [`sync`](#incremental-sync-sync).
+Every file cell carries hidden metadata (`repo2nb.path`, `hash`) — that's what powers [`reverse`](#reverse-mode-reverse--nb2repo) and [`sync`](#incremental-sync-sync).
 
 ## Dependency auto-detection
 
@@ -75,6 +147,17 @@ Common import-name → pip-name mismatches (`cv2` → `opencv-python`, `sklearn`
 
 Static import scanning cannot establish that an arbitrary import name exists on PyPI, resolve shared namespace providers, or follow dynamic imports/custom runtime search paths; use declared dependencies for authoritative package names and versions.
 
+## What is left out of the notebook
+
+- **Data and binary files**, such as `.csv`, `.parquet`, `.pt`, `.pkl`, `.h5`, images, archives, databases, PDFs and other notebooks. The notebook lists each one as skipped. Attach large data as a Kaggle dataset, or use `--include` for small text files such as `.csv`.
+- **Files that are not UTF-8 text.** These are listed as skipped too.
+- **Credential files:** `.env` and `.env.*` (except `.env.example`, `.env.sample` and `.env.template`), `kaggle.json`, `credentials.json`, `.netrc`, `.pypirc`, `.git-credentials`, `id_rsa` and similar SSH keys, and `*.pem`.
+- **Environments, caches and builds:** `.venv`, `venv`, `node_modules`, `__pycache__`, `dist`, `build`, `*.egg-info` and similar.
+- **`pyproject.toml`, `uv.lock` and `.python-version`.** repo2nb reads your dependencies from them locally, but does not copy them. If your project reads `pyproject.toml` or installs itself with `pip install -e .`, add `!pyproject.toml` to `.repo2nbignore`.
+- **Symbolic links**, with a warning.
+
+Only the first two groups are listed inside the notebook. Use `.repo2nbignore` to exclude more, or to bring back a file from the last four groups except symbolic links.
+
 ## `.repo2nbignore`
 
 Create an optional `.repo2nbignore` file at your repo root to exclude files from the generated notebook using gitignore syntax (globs and `!` negation, powered by [`pathspec`](https://github.com/cpburnz/python-pathspec)):
@@ -95,6 +178,20 @@ data/experiment_42.csv
 Note the difference to the flags: `--ignore-extra` / `--include` work at the *extension* level across the whole repo, while `.repo2nbignore` patterns can target individual paths. Malformed lines are skipped with a terminal warning instead of failing the run.
 
 > repo2nb deliberately does **not** read your real `.gitignore` — files get gitignored for reasons unrelated to what a training run needs at runtime (a local `.env`, machine-specific configs).
+
+## Teaching notebooks (`--tour`)
+
+```bash
+repo2nb ./my_project --tour -o lesson.ipynb
+```
+
+Use this to explain a project rather than only run it. The notebook starts with a project map. Each Python file comes after the project files it imports, so readers meet the building blocks first. Before each file, repo2nb adds:
+
+- its module docstring
+- the project files it uses
+- its top-level functions and classes, with the first line of each docstring
+
+The explanations come only from your docstrings, so better docstrings make a better lesson. Other files, such as the README, come first. `sync` keeps the explanations up to date, but new files are added at the end.
 
 ## Reverse mode (`reverse`) — nb2repo
 
@@ -275,13 +372,15 @@ repo2nb sweep ./my_project --param lr=0.1,0.01 --param bs=16,32 --metric val_acc
 
 Runs every combination, two at a time (`--parallel`), adding `--lr 0.1 --bs 16` to the command. Write `{lr}` in the command to place a value yourself. Results are printed and saved as CSV with each run's Git commit. Metrics come from numbers in a `metrics.json` your program writes, and from the last `val_acc: 0.93` style value in the log for each `--metric`.
 
-Sweeps above `--max-runs` (default 10) are refused, since every run uses your Kaggle quota. Preview with `--dry-run`.
+Sweeps above `--max-runs` (default 10) are refused, since every run uses your Kaggle quota. Preview with `--dry-run`. The [`run` options](#run-a-command-on-kaggle) also work here, except `--resume` and `--detach`; `--output` sets the CSV path.
 
 ## Preflight check (`doctor`)
 
 ```bash
 repo2nb doctor ./my_project
 ```
+
+If you convert with `--include` or `--ignore-extra`, pass the same options here. `run` and `sweep` reuse the ones from your last conversion.
 
 Finds hardcoded credentials, syntax errors, data files left out of the notebook, paths that exist only on your machine, `input()` calls, and import problems. Errors give exit code 1 and stop `run` and `sweep`; warnings do not.
 
@@ -337,3 +436,23 @@ Colab fetches GitHub credentials at runtime from its secrets manager; Kaggle not
 **CLI gotcha:** a local folder named like a command (`sync`, `reverse`, `merge`, `doctor`, `run`, `collect`, `sweep`, `trace`) will be parsed as the subcommand in `python -m repo2nb sync`. Use a path prefix (`python -m repo2nb ./sync`) to disambiguate.
 
 **What lands in your `.gitignore`:** repo2nb auto-adds its state dir (`.repo2nb/`), plus the platform's system dirs (`.virtual_documents/` for Kaggle targets, `sample_data/` for Colab). Every change is logged to the terminal; nothing is ever appended twice.
+
+
+## Troubleshooting
+
+| Message or problem | What to do |
+|---|---|
+| `not signed in to Kaggle` | Run `kaggle auth login`. |
+| `could not tell your Kaggle username` | Pass `--kernel YOUR_USERNAME/NOTEBOOK-NAME`. |
+| `preflight check failed` | Fix the errors listed above it. Use `--skip-checks` only when you are sure they are wrong. |
+| `not installing unrecognized imports` | If it is a real package, add its PyPI name to `requirements.txt`. |
+| `ModuleNotFoundError` on Kaggle | Run `repo2nb doctor` to see how the import was classified. Check that internet is on, since packages cannot be installed without it. |
+| `FileNotFoundError` for a data file | Data files are [left out](#what-is-left-out-of-the-notebook). Attach a dataset and read it from `/kaggle/input`, or use `--include`. |
+| A credential or `.pem` file is missing | It is left out on purpose. If you really need it, add `!filename` to `.repo2nbignore`. |
+| `No manifest found` | Convert the repository once before using `sync`. |
+| `sync` stops because the notebook was edited | Run `merge` to keep those edits, or `sync --force` to discard them. |
+| `the last run has not been collected` | Run `repo2nb collect ./my_project`, then resume. |
+| `no successful run to resume from` | Kaggle does not share a failed run's files. Start again with a lower `--max-hours`. |
+| You pressed Ctrl+C during `run` | The run continues on Kaggle. Use `repo2nb collect` to get the results. |
+
+Still stuck? See [SUPPORT.md](SUPPORT.md).

@@ -1,14 +1,26 @@
 # repo2nb CLI
 
-![repo2nb](Logo.png)
+![repo2nb](https://raw.githubusercontent.com/repo2nb/repo2nb-cli/master/Logo.png)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Release](https://img.shields.io/github/v/release/David-Magdy/repo2nb?color=brightgreen)](https://github.com/David-Magdy/repo2nb/releases)
+[![Release](https://img.shields.io/github/v/release/repo2nb/repo2nb-cli?color=brightgreen)](https://github.com/repo2nb/repo2nb-cli/releases)
 [![Made with Python](https://img.shields.io/badge/Made%20with-Python-ffd43b?logo=python&logoColor=306998&labelColor=646464)](https://www.python.org/)
 [![PyPI downloads](https://img.shields.io/pypi/dm/repo2nb.svg?color=f1632d)](https://pypi.org/project/repo2nb/)
 
 
-repo2nb CLI is an open-source Python CLI tool that converts a local code repository into a self-contained Jupyter notebook (`.ipynb`) designed natively to run on Kaggle's free GPU environment... and now Google Colab too.
+**Run your local Python repo on Kaggle's free GPUs, and bring the results, errors and edits back.**
+
+repo2nb is an open-source command-line tool that turns a local code repository into a self-contained Jupyter notebook (`.ipynb`) for Kaggle or Google Colab. It can also run a command on Kaggle for you, download what it produced, and point errors at your local files:
+
+```text
+$ repo2nb run ./my_project --gpu -- python train.py
+...
+[repo2nb] Failed at (your local files):
+  train.py:4  print("epochs", cfg["epochs"])
+  KeyError: 'epochs'
+```
+
+Don't want to install anything? The [repo2nb web app](https://github.com/repo2nb/repo2nb) creates notebooks from your browser.
 
 ## Video Tutorial
 ### [repo2nb Quick Start Guide](https://youtu.be/alpcOEds54c)
@@ -40,7 +52,7 @@ pip install repo2nb
 python -m repo2nb ./my_project --output my_project_kaggle.ipynb
 ```
 
-Upload the resulting `.ipynb` to Kaggle, or use the bundled `kaggle` command to upload and run it from your machine. Authenticate locally with `kaggle auth login`, initialize notebook metadata with `kaggle kernels init`, then push with `kaggle kernels push`. See the [complete local workflow](TUTORIAL.md#kaggle-local-workflow) for the metadata and update steps.
+Upload the resulting `.ipynb` to Kaggle, or use the bundled `kaggle` command to upload and run it from your machine. Authenticate locally with `kaggle auth login`, initialize notebook metadata with `kaggle kernels init`, then push with `kaggle kernels push`. See the [complete local workflow](https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md#kaggle-local-workflow) for the metadata and update steps.
 
 Or skip the notebook handling and run a command on Kaggle directly:
 
@@ -56,7 +68,7 @@ Edit your repository locally, run `repo2nb sync ./my_project`, and push the upda
 
 - **Instant Rebuild**: Automatically translates your local file tree into correctly ordered `%%writefile` blocks. 
 - **Local Kaggle Workflow**: Includes the official Kaggle CLI for notebook uploads, downloads, and runs; no GitHub token or Git cells in Kaggle notebooks. Colab keeps its Git integration.
-- **Smart Filtering**: Automatically skips cached data, virtual environments (`.venv`), lock files, heavy binaries (`.pt`, `.pkl`, `.jpg`), and dataset files (`.csv`, `.parquet`) so your final notebook remains incredibly lightweight.
+- **Smart Filtering**: Automatically skips cached data, virtual environments (`.venv`), `uv.lock`, common credential files (`.env`, `kaggle.json`, private keys), heavy binaries (`.pt`, `.pkl`, `.jpg`), and dataset files (`.csv`, `.parquet`) so your final notebook remains incredibly lightweight.
 - **Dependency Auto-Detection**: Resolves dependencies from poetry, uv, requirements.txt, pyproject.toml, or your external imports, telling your own modules apart from real packages — and emits one plain `pip install` cell.
 - **Run on Kaggle** (`run`, `collect`): Run a local command on Kaggle and get back only the files it produced.
 - **Resume Long Training** (`run --resume`): Stop cleanly before the session limit, then continue with the saved files.
@@ -75,11 +87,13 @@ Edit your repository locally, run `repo2nb sync ./my_project`, and push the upda
 
 | Doc | Contents |
 |---|---|
-| [TUTORIAL.md](TUTORIAL.md) | Every command and flag, dependency detection, `.repo2nbignore`, reverse & sync workflows, Colab setup, conventions |
-| [SECURITY.md](SECURITY.md) | How secrets are handled and what the tool writes to your machine |
-| [SUPPORT.md](SUPPORT.md) | Getting help and reporting bugs |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, project layout, PR guidelines |
+| [TUTORIAL.md](https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md) | A first project from start to finish, every command and flag, dependency detection, `.repo2nbignore`, reverse & sync workflows, Colab setup, troubleshooting |
+| [SECURITY.md](https://github.com/repo2nb/repo2nb-cli/blob/master/SECURITY.md) | How secrets are handled and what the tool writes to your machine |
+| [SUPPORT.md](https://github.com/repo2nb/repo2nb-cli/blob/master/SUPPORT.md) | Getting help and reporting bugs |
+| [CONTRIBUTING.md](https://github.com/repo2nb/repo2nb-cli/blob/master/CONTRIBUTING.md) | Development setup, project layout, PR guidelines |
+| [CODE_OF_CONDUCT.md](https://github.com/repo2nb/repo2nb-cli/blob/master/CODE_OF_CONDUCT.md) | What we expect from everyone taking part |
+| [CHANGELOG.md](https://github.com/repo2nb/repo2nb-cli/blob/master/CHANGELOG.md) | What changed in each version |
 
 ## Reporting Issues
 
-Found a bug or have a feature request? Head over to [SUPPORT.md](SUPPORT.md) for how to report it well.
+Found a bug or have a feature request? Head over to [SUPPORT.md](https://github.com/repo2nb/repo2nb-cli/blob/master/SUPPORT.md) for how to report it well.

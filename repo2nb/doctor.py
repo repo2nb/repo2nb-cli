@@ -15,10 +15,17 @@ _SECRET_FORMATS = {
     "AWS access key": r"\bAKIA[0-9A-Z]{16}\b",
     "Google API key": r"\bAIza[0-9A-Za-z_-]{30,}",
     "Slack token": r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
+    "Kaggle API key": r"""["']key["']\s*:\s*["'][0-9a-f]{32}["']""",
     "private key": r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----",
 }
 _SECRET_ASSIGNMENT = re.compile(
     r"""(?i)\b\w*(?:api_?key|secret|token|passw(?:or)?d)\w*["']?\s*[:=]\s*["']([^"'\s]{12,})["']"""
+)
+# Config files write values without quotes; in code, that would match ordinary expressions.
+_CONFIG_SUFFIXES = {".env", ".yaml", ".yml", ".ini", ".cfg", ".conf", ".properties", ".sh"}
+_UNQUOTED_ASSIGNMENT = re.compile(
+    r"(?i)^\s*(?:export\s+|-\s+)?[\w.-]*(?:api_?key|access_?key|secret|token|passw(?:or)?d)"
+    r"\s*[:=]\s*([^\"'\s#]{12,})\s*(?:#.*)?$"
 )
 _PLACEHOLDER = re.compile(r"(?i)your|example|placeholder|change_?me|xxx|\.\.\.|[<>{}$]")
 _LOCAL_PATH = re.compile(r"^(?:/home/|/Users/|~/|[A-Za-z]:[\\/])")
@@ -36,12 +43,13 @@ def find_secrets(contents: dict[str, str]) -> list[Finding]:
     """Report likely credentials by location. The value itself is never included."""
     findings = []
     for rel, text in contents.items():
+        is_config = pathlib.PurePath(rel).suffix.lower() in _CONFIG_SUFFIXES
         for number, line in enumerate(text.splitlines(), 1):
             kind = next((k for k, pattern in _SECRET_FORMATS.items() if re.search(pattern, line)), None)
             if kind:
                 findings.append(Finding("error", f"{rel}:{number}", f"looks like a hardcoded {kind}"))
                 continue
-            match = _SECRET_ASSIGNMENT.search(line)
+            match = _SECRET_ASSIGNMENT.search(line) or (is_config and _UNQUOTED_ASSIGNMENT.search(line))
             if match and not _PLACEHOLDER.search(match[1]) \
                     and re.search(r"\d", match[1]) and re.search(r"[A-Za-z]", match[1]):
                 findings.append(Finding("warning", f"{rel}:{number}", "may be a hardcoded credential"))

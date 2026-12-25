@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Tutorial and troubleshooting
+    url: https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md
+    about: Covers every command and common problems
+  - name: Report a security problem
+    url: https://github.com/repo2nb/repo2nb-cli/blob/master/SECURITY.md
+    about: Please do not post vulnerability details in an issue
