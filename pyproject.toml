@@ -1,6 +1,6 @@
 [project]
 name = "repo2nb"
-version = "0.3.1"
+version = "0.3.2"
 description = "Run a local Python repository on Kaggle or Colab as a notebook, and bring results, errors and edits back"
 readme = "README.md"
 license = { text = "MIT" }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 — 2026-12-25
 
 ### Security
 - Credential files such as `.env.local`, `kaggle.json`, `credentials.json`, SSH keys and `*.pem` are no longer put in notebooks. `sync` removes them from existing ones. Add `!filename` to `.repo2nbignore` if you need one. See [SECURITY.md](SECURITY.md#if-a-secret-was-already-embedded) if you used an earlier version with these files.
