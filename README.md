@@ -52,25 +52,27 @@ pip install repo2nb
 python -m repo2nb ./my_project --output my_project_kaggle.ipynb
 ```
 
-Upload the resulting `.ipynb` to Kaggle, or use the bundled `kaggle` command to upload and run it from your machine. Authenticate locally with `kaggle auth login`, initialize notebook metadata with `kaggle kernels init`, then push with `kaggle kernels push`. See the [complete local workflow](https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md#kaggle-local-workflow) for the metadata and update steps.
+Import the resulting `.ipynb` on Kaggle (**File > Import Notebook**), or skip the notebook handling: `repo2nb run` uploads and runs your code from your machine. See the [complete local workflow](https://github.com/repo2nb/repo2nb-cli/blob/master/TUTORIAL.md#kaggle-local-workflow).
 
-Or skip the notebook handling and run a command on Kaggle directly:
+Run a command on Kaggle and watch its log in your terminal:
 
 ```bash
 kaggle auth login                                        # once
-repo2nb run ./my_project --gpu -- python train.py        # upload, run, wait, download results
+repo2nb run ./my_project --gpu -- python train.py        # upload, run, live log, download results
+repo2nb logs ./my_project                                # watch the latest run again
 repo2nb run ./my_project --resume                        # continue from the last run's outputs
 ```
 
-Edit your repository locally, run `repo2nb sync ./my_project`, and push the updated notebook again. Keep Git commits and pushes local; Kaggle runs your code without GitHub credentials. Colab retains its in-notebook Git workflow.
+`kaggle auth login` is the only Kaggle command you need. Edit your repository locally and run it again. Keep Git commits and pushes local; Kaggle runs your code without GitHub credentials. Colab retains its in-notebook Git workflow.
 
 ## What you get
 
 - **Instant Rebuild**: Automatically translates your local file tree into correctly ordered `%%writefile` blocks. 
-- **Local Kaggle Workflow**: Includes the official Kaggle CLI for notebook uploads, downloads, and runs; no GitHub token or Git cells in Kaggle notebooks. Colab keeps its Git integration.
+- **Local Kaggle Workflow**: Uploads, downloads, runs and logs go through repo2nb, which uses the official Kaggle CLI underneath; no GitHub token or Git cells in Kaggle notebooks. Colab keeps its Git integration.
 - **Smart Filtering**: Automatically skips cached data, virtual environments (`.venv`), `uv.lock`, common credential files (`.env`, `kaggle.json`, private keys), heavy binaries (`.pt`, `.pkl`, `.jpg`), and dataset files (`.csv`, `.parquet`) so your final notebook remains incredibly lightweight.
 - **Dependency Auto-Detection**: Resolves dependencies from poetry, uv, requirements.txt, pyproject.toml, or your external imports, telling your own modules apart from real packages — and emits one plain `pip install` cell.
 - **Run on Kaggle** (`run`, `collect`): Run a local command on Kaggle and get back only the files it produced.
+- **Live Logs** (`logs`): Follow a run's Kaggle log in your terminal, during `run` or any time later.
 - **Resume Long Training** (`run --resume`): Stop cleanly before the session limit, then continue with the saved files.
 - **Sweeps** (`sweep`): Try several settings and compare the results in one table.
 - **Two-Way Merge** (`merge`): Bring notebook edits back with a three-way merge. `sync` never silently overwrites them.

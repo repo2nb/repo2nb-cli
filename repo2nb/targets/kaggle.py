@@ -19,7 +19,8 @@ def workspace_cells(omit_instructions: bool = False) -> list:
     if not omit_instructions:
         text += (
             "\n\nRun your project from here. Make source changes locally, update this notebook "
-            "with `repo2nb sync`, then upload the next version with `kaggle kernels push`. "
+            "with `repo2nb sync`, then run it from your machine with `repo2nb run`, or import it "
+            "on Kaggle (File > Import Notebook). "
             "Commit and push your repository with Git on your local machine."
         )
     return [nbf.new_markdown_cell(text), nbf.new_code_cell()]

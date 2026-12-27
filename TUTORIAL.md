@@ -78,7 +78,7 @@ repo2nb doctor ./my_project
 repo2nb run ./my_project -- python train.py
 ```
 
-This uploads your files to a private notebook, waits and prints the log. The program has a bug, so repo2nb shows where it is in your local files:
+This uploads your files to a private notebook and shows the log live while it runs. The program has a bug, so repo2nb shows where it is in your local files:
 
 ```text
 [repo2nb] Failed at (your local files):
@@ -255,58 +255,29 @@ Then run `sync` to update the notebook. Files deleted from or newly added to the
 
 ## Kaggle local workflow
 
-repo2nb includes the official `kaggle` package, which supplies the `kaggle` terminal command. Requires Python 3.11+. Kaggle authentication stays on your machine; no GitHub personal access token is needed for this workflow. The [official CLI guide](https://github.com/Kaggle/kaggle-cli/blob/main/docs/README.md#authentication) documents OAuth and alternative Kaggle API credentials.
+repo2nb installs everything it needs to talk to Kaggle. Requires Python 3.11+. The only Kaggle command you type is the sign-in; everything else goes through repo2nb. Authentication stays on your machine, and no GitHub personal access token is needed for this workflow.
 
-### Create and push
+### Sign in once
 
 ```bash
 # Authenticate to your Kaggle account in your browser.
 kaggle auth login
-
-# Keep notebook artifacts outside the source repository.
-mkdir kaggle-notebook
-python -m repo2nb ./my_project -o kaggle-notebook/project.ipynb
-kaggle kernels init -p kaggle-notebook
 ```
 
-Edit `kaggle-notebook/kernel-metadata.json` before pushing. For example, replace its contents with the following and substitute your actual Kaggle username:
-
-```json
-{
-  "id": "YOUR_USERNAME/my-project",
-  "title": "My Project",
-  "code_file": "project.ipynb",
-  "language": "python",
-  "kernel_type": "notebook",
-  "is_private": true,
-  "enable_gpu": false,
-  "enable_internet": true,
-  "dataset_sources": [],
-  "competition_sources": [],
-  "kernel_sources": [],
-  "model_sources": []
-}
-```
-
-`code_file` is relative to the metadata directory. Keep `is_private` true unless you intend to publish the embedded source. Internet access allows the generated pip cell to install dependencies; enable GPU or add data sources as your run needs. The title and slug should agree (`My Project` → `my-project`). See [Kaggle's metadata reference](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels_metadata.md).
-
-Open `project.ipynb` locally and put your entry point, such as `!python train.py`, in the final workspace cell. repo2nb reconstructs your source files; it does not guess which script to execute.
+### Run and watch
 
 ```bash
-# Upload and run a new notebook, or a new version of the same notebook.
-kaggle kernels push -p kaggle-notebook
-
-# Upload without executing (Quick Save).
-kaggle kernels push -p kaggle-notebook --no-run
+repo2nb run ./my_project -- python train.py     # upload, run and show the log live
+repo2nb logs ./my_project                       # watch the latest run again, at any time
 ```
 
-### Edit locally and push again
+See [Run a command on Kaggle](#run-a-command-on-kaggle) for hardware, data and other options.
+
+### Edit locally and run again
 
 ```bash
-# Edit source in ./my_project using your usual editor.
-python -m repo2nb sync ./my_project --dry-run
-python -m repo2nb sync ./my_project
-kaggle kernels push -p kaggle-notebook
+# Edit source in ./my_project using your usual editor, then run it again.
+repo2nb run ./my_project -- python train.py
 
 # Commit and push from your local repository using your normal Git workflow.
 git -C my_project add .
@@ -314,23 +285,29 @@ git -C my_project commit -m "Update training code"
 git -C my_project push
 ```
 
-Keep the metadata ID unchanged to update the same Kaggle notebook. `sync` preserves your manually added run cells. For older notebooks, follow the upgrade note in the [sync section](#incremental-sync-sync).
+### Work in the notebook on Kaggle
 
-### Pull a notebook
-
-Download into a separate directory so existing local notebook edits stay intact:
+To run cells by hand, create the notebook and import it in the Kaggle editor (**File > Import Notebook**). Put your entry point, such as `!python train.py`, in the final workspace cell. repo2nb reconstructs your source files; it does not guess which script to execute.
 
 ```bash
-kaggle kernels pull YOUR_USERNAME/my-project -p kaggle-download -m
+python -m repo2nb ./my_project -o my_project.ipynb
+
+# After editing your source, update the notebook and import it again.
+python -m repo2nb sync ./my_project --dry-run
+python -m repo2nb sync ./my_project
 ```
 
-`-m` also downloads `kernel-metadata.json`, so you can push that notebook again. Downloading a notebook does not merge source changes into your repository. If you edited tagged file cells on Kaggle, bring them back with [`merge`](#two-way-merge-merge):
+`sync` preserves your manually added run cells. For older notebooks, follow the upgrade note in the [sync section](#incremental-sync-sync).
+
+### Bring notebook edits back
+
+If you edited tagged file cells on Kaggle, download them and merge them into your repository in one step with [`merge`](#two-way-merge-merge):
 
 ```bash
-python -m repo2nb merge ./my_project kaggle-download/my-project.ipynb
+repo2nb merge ./my_project --pull YOUR_USERNAME/my-project
 ```
 
-Kaggle may choose the downloaded notebook filename from its slug; use the actual filename shown by the CLI. `merge` reads the source stored in file cells, not files changed only during a running session. See the [official notebook command reference](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md).
+`merge` reads the source stored in file cells, not files changed only during a running session.
 
 ## Run a command on Kaggle
 
@@ -338,7 +315,7 @@ Kaggle may choose the downloaded notebook filename from its slug; use the actual
 repo2nb run ./my_project --gpu --dataset owner/my-data -- python train.py --epochs 10
 ```
 
-This runs the [preflight check](#preflight-check-doctor), uploads your code in a separate **private** notebook (`YOU/my-project-run`), waits, prints the log, and downloads the files the command produced to `.repo2nb/runs/<id>/output`. The exit code is 1 if the run failed. Your own notebook is not touched, and no earlier conversion is needed.
+This runs the [preflight check](#preflight-check-doctor), uploads your code in a separate **private** notebook (`YOU/my-project-run`), shows the log live, and downloads the files the command produced to `.repo2nb/runs/<id>/output`. The exit code is 1 if the run failed. Your own notebook is not touched, and no earlier conversion is needed.
 
 | Option | What it does |
 |---|---|
@@ -351,7 +328,19 @@ This runs the [preflight check](#preflight-check-doctor), uploads your code in a
 | `--skip-checks` | Run even if the preflight check fails |
 | `--output DIR` | Where to save results |
 
-Hardware, internet, data and notebook name are remembered in `.repo2nb/kaggle.json`. Pressing Ctrl+C stops waiting, not the run. To watch live output, use `kaggle kernels logs -f YOU/my-project-run`.
+Hardware, internet, data and notebook name are remembered in `.repo2nb/kaggle.json`. Pressing Ctrl+C or closing the terminal stops watching, not the run.
+
+### Live logs (`logs`)
+
+`run` and `collect` print the log while Kaggle produces it. To pick it up again, from any terminal:
+
+```bash
+repo2nb logs ./my_project                        # the latest run of this project
+repo2nb logs                                     # the same, from inside the project
+repo2nb logs YOUR_USERNAME/my-project-run        # any of your notebooks; add /3 for version 3
+```
+
+It follows the log until you press Ctrl+C, close the terminal or the run ends. A run that already ended prints its saved log. A queued run has no log yet, so repo2nb waits for it to start.
 
 ## Resume long training
 
@@ -433,7 +422,7 @@ Colab fetches GitHub credentials at runtime from its secrets manager; Kaggle not
 
 **Colab branch management:** the notebook's Git commands default to `main`. Swap `"main"` for your target branch name in the `git pull` / `git push` cells if you work on a different branch.
 
-**CLI gotcha:** a local folder named like a command (`sync`, `reverse`, `merge`, `doctor`, `run`, `collect`, `sweep`, `trace`) will be parsed as the subcommand in `python -m repo2nb sync`. Use a path prefix (`python -m repo2nb ./sync`) to disambiguate.
+**CLI gotcha:** a local folder named like a command (`sync`, `reverse`, `merge`, `doctor`, `run`, `collect`, `sweep`, `trace`, `logs`) will be parsed as the subcommand in `python -m repo2nb sync`. Use a path prefix (`python -m repo2nb ./sync`) to disambiguate.
 
 **What lands in your `.gitignore`:** repo2nb auto-adds its state dir (`.repo2nb/`), plus the platform's system dirs (`.virtual_documents/` for Kaggle targets, `sample_data/` for Colab). Every change is logged to the terminal; nothing is ever appended twice.
 
@@ -443,6 +432,7 @@ Colab fetches GitHub credentials at runtime from its secrets manager; Kaggle not
 | Message or problem | What to do |
 |---|---|
 | `not signed in to Kaggle` | Run `kaggle auth login`. |
+| `could not read the live log` | The run is not affected. Try `repo2nb logs` again, or `repo2nb collect` to download the results and log. |
 | `could not tell your Kaggle username` | Pass `--kernel YOUR_USERNAME/NOTEBOOK-NAME`. |
 | `preflight check failed` | Fix the errors listed above it. Use `--skip-checks` only when you are sure they are wrong. |
 | `not installing unrecognized imports` | If it is a real package, add its PyPI name to `requirements.txt`. |
