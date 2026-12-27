@@ -65,5 +65,5 @@ def test_target_workflows(tmp_path):
     k_srcs = [cell.source for cell in k.cells]
     c_srcs = [cell.source for cell in c.cells]
     assert not any("GITHUB_TOKEN" in s or "!git" in s for s in k_srcs)
-    assert any("kaggle kernels push" in s for s in k_srcs)
+    assert any("repo2nb run" in s for s in k_srcs)
     assert any("google.colab import userdata" in s for s in c_srcs)

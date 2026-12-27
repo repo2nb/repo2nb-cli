@@ -35,6 +35,10 @@ class FakeKaggle:
         (folder / f"{slug}.log").write_text(json.dumps([{"stream_name": "stdout", "time": 0, "data": log}]))
         return ""
 
+    def stream_log(self, ref):
+        slug, version = ref.split("/")[1:]
+        yield from self.versions[slug, int(version)][2].splitlines()
+
     def push(self, folder):
         meta = json.loads((folder / "kernel-metadata.json").read_text())
         self.metadata.append(meta)
@@ -77,6 +81,7 @@ def kaggle(tmp_path, monkeypatch):
     # Kaggle does not set this; a developer's shell might, which would hide leftover __pycache__.
     monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
     monkeypatch.setattr(kaggle_cli, "call", fake)
+    monkeypatch.setattr(kaggle_cli, "stream_log", fake.stream_log)
     monkeypatch.setattr(runs, "POLL_SECONDS", 0)
     return fake
 
@@ -192,6 +197,17 @@ def test_sweep_limits_and_dry_run(kaggle, repo):
     main(["sweep", str(repo), "--param", "lr=1,2", "--dry-run", "--", *PY])
     assert kaggle.metadata == []
     assert runs.apply_params(["x", "lr={lr}"], {"lr": "1", "bs": "2"}) == ["x", "lr=1", "--bs", "2"]
+
+
+def test_saved_log_is_printed_when_the_live_log_fails(kaggle, repo, monkeypatch, capsys):
+    def broken(ref):
+        raise KaggleError("no stream")
+        yield
+
+    monkeypatch.setattr(kaggle_cli, "stream_log", broken)
+    main(["run", str(repo), "--", *PY])
+    out = capsys.readouterr().out
+    assert "could not read the live log: no stream" in out and "step 0" in out
 
 
 def test_preflight_blocks_upload(kaggle, repo):

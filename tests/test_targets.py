@@ -5,7 +5,7 @@ def test_kaggle_workspace_requires_no_git_auth(tmp_path):
     assert kaggle.auth_cells(tmp_path) == []
     cells = kaggle.workspace_cells()
     assert "repo2nb sync" in cells[0].source
-    assert "kaggle kernels push" in cells[0].source
+    assert "repo2nb run" in cells[0].source
     assert cells[1].cell_type == "code"
     assert cells[1].source == ""
     assert not any("GITHUB_TOKEN" in c.source or "!git" in c.source for c in cells)

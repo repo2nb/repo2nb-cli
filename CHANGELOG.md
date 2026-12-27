@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **`repo2nb logs`** follows a run's Kaggle log live, for a project's latest run or any `OWNER/NOTEBOOK[/VERSION]`.
+
+### Changed
+- `run` and `collect` print the log while Kaggle produces it, including the setup messages, instead of printing the command's output at the end.
+- The docs and the notebook's workspace note use repo2nb commands instead of Kaggle ones; `kaggle auth login` is the only Kaggle command left.
+
 ## 0.3.2 — 2026-12-25
 
 ### Security

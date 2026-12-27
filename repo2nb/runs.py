@@ -1,4 +1,4 @@
-"""Run a local command on Kaggle: submit, wait, collect results, resume and sweep."""
+"""Run a local command on Kaggle: submit, follow, collect results, resume and sweep."""
 import csv
 import itertools
 import json
@@ -230,7 +230,8 @@ def submit(repo_path, command: list, settings: dict, hours: float, kernel: str =
     return record
 
 
-def _wait(ref: str) -> str:
+def _states(ref: str):
+    """Yield the run's state each time it is asked for, and print every change."""
     last, failures = None, 0
     while True:
         try:
@@ -244,9 +245,66 @@ def _wait(ref: str) -> str:
         if state != last:
             print(f"[repo2nb] {ref}: {state.lower()}")
             last = state
+        yield state
+
+
+def _wait(ref: str) -> str:
+    for state in _states(ref):
         if state in kaggle_cli.FINISHED:
             return state
         time.sleep(POLL_SECONDS)
+
+
+def follow(ref: str) -> tuple[str, bool, bool]:
+    """Print the run's log as Kaggle produces it, until the run ends.
+
+    Returns the final state, whether any log was printed and whether all of it was read.
+    """
+    states = _states(ref)
+    state = next(states)
+    seen, ended, warned = 0, False, False
+    while True:
+        finished, complete = state in kaggle_cli.FINISHED, True
+        try:
+            # Every connection replays the log from the start, so skip what was already printed.
+            for number, line in enumerate(kaggle_cli.stream_log(ref)):
+                if number < seen:
+                    continue
+                seen = number + 1
+                # What follows the command is Kaggle converting the notebook.
+                if not ended or line == _STOPPED:
+                    print(line, flush=True)
+                    ended = ended or line == _ENDED
+        except KaggleError as error:
+            complete = False
+            # A queued run has no log yet, so only speak up once it should have one.
+            if finished or (state == "RUNNING" and not warned):
+                print(f"[repo2nb] WARNING: could not read the live log: {error}")
+                warned = True
+        # Only a read that started after the run ended is sure to have the whole log.
+        if finished:
+            return state, seen > 0, complete
+        state = next(states)
+        if state not in kaggle_cli.FINISHED:
+            time.sleep(POLL_SECONDS)
+
+
+def show_logs(target: str) -> bool:
+    """Follow the latest run of a repository, or any OWNER/NOTEBOOK[/VERSION]."""
+    repo_path = pathlib.Path(target)
+    if repo_path.is_dir():
+        found = records(repo_path)
+        if not found:
+            raise KaggleError(f"no runs recorded in {repo_path}; start one with "
+                              "'repo2nb run', or pass OWNER/NOTEBOOK")
+        ref = found[-1]["ref"]
+    elif re.fullmatch(r"[\w-]+/[\w-]+(/\d+)?", target):
+        ref = target
+    else:
+        raise KaggleError(f"'{target}' is not a directory or OWNER/NOTEBOOK")
+    kaggle_cli.status(ref)  # Fail at once on a wrong name or a missing sign-in, without retries.
+    state, _, complete = follow(ref)
+    return state == "COMPLETE" and complete
 
 
 def _drop_sources(folder: pathlib.Path, files: dict):
@@ -292,8 +350,15 @@ def _error_lines(log: str) -> list[str]:
 
 
 def collect(repo_path, record: dict, show_log: bool = True) -> bool:
-    """Wait for a run, download its results and explain any failure. True if it succeeded."""
-    state = _wait(record["ref"])
+    """Wait for a run, download its results and explain any failure. True if it succeeded.
+
+    With show_log, the log is printed while the run produces it.
+    """
+    shown, complete = False, True
+    if show_log:
+        state, shown, complete = follow(record["ref"])
+    else:
+        state = _wait(record["ref"])
     folder = output_dir(repo_path, record)
     kaggle_cli.download_output(record["ref"], folder)
     _drop_sources(folder, record["files"])
@@ -302,8 +367,10 @@ def collect(repo_path, record: dict, show_log: bool = True) -> bool:
     record["stopped"] = _STOPPED in log.splitlines()
     _save(repo_path, record)
 
-    if show_log and log:
+    if show_log and log and not shown:
         print(_command_output(log).rstrip())
+    elif not complete:
+        print(f"[repo2nb] The live log above may be cut short; the full one is in {folder}")
     if state != "COMPLETE":
         report = trace(log, repo_path, record["files"])
         if report:
@@ -347,7 +414,8 @@ def run(repo_path, command: list, hours: float, resume: bool = False, detach: bo
         check(repo_path)
     record = submit(repo_path, command, settings, hours, kernel, previous, output=output)
     if detach:
-        print(f"[repo2nb] Not waiting. Get the results later with: repo2nb collect {repo_path}")
+        print(f"[repo2nb] Not waiting. Watch the log with: repo2nb logs {repo_path}\n"
+              f"[repo2nb] Get the results later with: repo2nb collect {repo_path}")
         return True
     return collect(repo_path, record)
 

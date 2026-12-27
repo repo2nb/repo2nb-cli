@@ -20,6 +20,7 @@ _EPILOG = """commands:
   reverse   extract a notebook's files into a new directory
   doctor    check the repository before spending cloud time
   run       run a local command on Kaggle and fetch the results
+  logs      follow a run's Kaggle log live
   collect   fetch results of runs started with --detach
   sweep     run one command with several settings and compare results
   trace     translate a notebook error to your local files and lines
@@ -132,7 +133,7 @@ def _add_kaggle_options(parser):
     parser.add_argument("--kernel", metavar="OWNER/NOTEBOOK",
                         help="Kaggle notebook to use (default: YOU/REPO-run). Remembered.")
     parser.add_argument("--gpu", action=argparse.BooleanOptionalAction, help="Use a GPU. Remembered.")
-    parser.add_argument("--accelerator", help="Accelerator name passed to 'kaggle kernels push'. Remembered.")
+    parser.add_argument("--accelerator", help="Kaggle accelerator name. Remembered.")
     parser.add_argument("--internet", action=argparse.BooleanOptionalAction,
                         help="Internet access, needed to install packages (default: on). Remembered.")
     parser.add_argument("--dataset", action="append", dest="datasets", metavar="OWNER/NAME",
@@ -148,12 +149,25 @@ def _add_kaggle_options(parser):
 def _run_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="repo2nb run", usage="repo2nb run REPO [options] -- COMMAND ...",
-        description="Run a command on Kaggle in a private notebook, wait, and download the results.",
+        description="Run a command on Kaggle in a private notebook, show its log live "
+                    "and download the results.",
     )
     _add_kaggle_options(parser)
     parser.add_argument("--resume", action="store_true",
                         help="Restore the last run's output files first. Repeats its command if none is given.")
     parser.add_argument("--detach", action="store_true", help="Do not wait; use 'repo2nb collect' later.")
+    return parser
+
+
+def _logs_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="repo2nb logs",
+        description="Show a run's Kaggle log and keep following it until the run ends or you press Ctrl+C. "
+                    "Stopping does not stop the run.",
+    )
+    parser.add_argument("target", nargs="?", default=".", metavar="REPO or OWNER/NOTEBOOK",
+                        help="Repository to follow the latest run of (default: current directory), "
+                             "or a Kaggle notebook, optionally with /VERSION.")
     return parser
 
 
@@ -244,6 +258,10 @@ def _run_command(argv):
     return runs.run(args.pop("repo_path"), command, **args)
 
 
+def _logs_command(argv):
+    return runs.show_logs(_logs_parser().parse_args(argv).target)
+
+
 def _collect_command(argv):
     return runs.collect_pending(_parse(_collect_parser(), argv).repo_path)
 
@@ -257,7 +275,7 @@ def _sweep_command(argv):
 _COMMANDS = {
     "reverse": _reverse_command, "sync": _sync_command, "merge": _merge_command,
     "doctor": _doctor_command, "trace": _trace_command, "run": _run_command,
-    "collect": _collect_command, "sweep": _sweep_command,
+    "collect": _collect_command, "sweep": _sweep_command, "logs": _logs_command,
 }
 
 
@@ -276,8 +294,9 @@ def main(argv=None):
         except (KaggleError, FileNotFoundError, ValueError) as error:
             sys.exit(f"[repo2nb] {str(error).removeprefix('[repo2nb] ')}")
         except KeyboardInterrupt:
-            hint = " Runs already started continue on Kaggle; get them with 'repo2nb collect'." \
-                if command in ("run", "sweep", "collect") else ""
+            hint = " Runs already started continue on Kaggle; follow one with 'repo2nb logs' " \
+                   "or get the results with 'repo2nb collect'." \
+                if command in ("run", "sweep", "collect", "logs") else ""
             sys.exit(f"\n[repo2nb] Interrupted.{hint}")
         if succeeded is False:
             sys.exit(1)
